@@ -1,0 +1,104 @@
+# Keeps Formula/hopwire.rb at the newest hopwire release on npm.
+#
+# Every hour it asks the npm registry for the newest release. When the formula is older, the new
+# formula is installed and tested on macOS and Linux, and only then committed and pushed.
+# No token and no secret: the job uses the token GitHub gives this workflow for this repository.
+#
+# By hand (Actions, Bump, Run workflow): right after a release instead of waiting for the hour,
+# or with "Test the formula as it is" to install and test the current formula.
+#
+# GitHub pauses scheduled workflows of a repository without activity for 60 days and sends a
+# mail before it does; every bump is activity.
+name: Bump
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      test_current:
+        description: Test the formula as it is, also when there is no new release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bump
+  cancel-in-progress: false
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+  HOMEBREW_NO_INSTALL_CLEANUP: '1'
+  HOMEBREW_NO_ANALYTICS: '1'
+  HOMEBREW_NO_ENV_HINTS: '1'
+
+jobs:
+  check:
+    name: Is there a new release?
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+      changed: ${{ steps.bump.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: bump
+        run: ./scripts/bump.sh | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    name: Install and test (${{ matrix.os }})
+    needs: check
+    if: needs.check.outputs.changed == 'true' || inputs.test_current
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Homebrew on the path (Linux)
+        if: runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+
+      - name: Bump the formula
+        run: ./scripts/bump.sh
+
+      - name: Tap this checkout
+        run: |
+          git config user.name Hopwire
+          git config user.email contact@hopwire.to
+          git commit -q -am "hopwire ${{ needs.check.outputs.version }}" || true
+          brew tap hopwire-to/tap "$GITHUB_WORKSPACE"
+
+      - name: Install
+        run: brew install hopwire-to/tap/hopwire
+
+      - name: The formula's own test
+        run: brew test hopwire-to/tap/hopwire
+
+      - name: A request through a tunnel
+        run: ./scripts/smoke.sh "$(brew --prefix)/bin/hopwire"
+
+  push:
+    name: Commit the new formula
+    needs: [check, test]
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Bump the formula
+        id: bump
+        run: ./scripts/bump.sh | tee -a "$GITHUB_OUTPUT"
+
+      - name: Commit and push
+        if: steps.bump.outputs.changed == 'true'
+        run: |
+          git config user.name Hopwire
+          git config user.email contact@hopwire.to
+          git commit -q -am "hopwire ${{ steps.bump.outputs.version }}"
+          git push

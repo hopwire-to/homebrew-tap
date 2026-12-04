@@ -21,3 +21,7 @@ It installs the [`hopwire` package from npm](https://www.npmjs.com/package/hopwi
 ## Documentation
 
 [hopwire.to/docs](https://hopwire.to/docs/)
+
+## Releases
+
+A workflow in this repository ([bump.yml](.github/workflows/bump.yml)) looks for a new release on npm every hour. It checks the tarball against the integrity value of the npm registry, installs and tests the new formula on macOS and Linux, and only then commits it.
