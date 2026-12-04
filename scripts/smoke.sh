@@ -22,7 +22,9 @@ tunnel=$!
 
 cleanup() {
     kill "$tunnel" "$service" 2>/dev/null || true
-    rm -rf "$dir"
+    # the tunnel still writes its log while it stops: wait for it before the directory goes
+    wait "$tunnel" "$service" 2>/dev/null || true
+    rm -rf "$dir" || true
 }
 trap cleanup EXIT
 
