@@ -1,8 +1,8 @@
 class Hopwire < Formula
   desc "Record, share and replay the HTTP traffic of your local services"
   homepage "https://hopwire.to"
-  url "https://registry.npmjs.org/hopwire/-/hopwire-0.11.0.tgz"
-  sha256 "85391db3871bfcf735ca2bc78b8a8d7bdef2d44ca9a495de3241cf291df93816"
+  url "https://registry.npmjs.org/hopwire/-/hopwire-0.11.1.tgz"
+  sha256 "f92f79dc328150a299c2b76b0861ab8408a33155a06ac4ad60726d3f9954b617"
   license "Apache-2.0"
 
   livecheck do
